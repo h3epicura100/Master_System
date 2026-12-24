@@ -39,6 +39,20 @@ import Pagination from "../components/Pagination";
 
 const PAGE_SIZE = 50;
 
+// Columns whose header can be clicked to bring rows with a value to the top.
+const VALUE_SORT_COLUMNS = ["purchase", "opening", "closing"];
+
+// Non-zero rows first (highest to lowest), zero rows last.
+const sortByValue = (rows, key) => {
+  if (!key) return rows;
+  return [...rows].sort((a, b) => {
+    const x = a[key] || 0;
+    const y = b[key] || 0;
+    if (!x !== !y) return x ? -1 : 1;
+    return y - x;
+  });
+};
+
 export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -59,6 +73,7 @@ export default function Dashboard() {
   const [filterName, setFilterName] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  const [valueSortKey, setValueSortKey] = useState(""); // '', 'purchase', 'opening' or 'closing'
   const [isColMenuOpen, setIsColMenuOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   
@@ -288,7 +303,7 @@ export default function Dashboard() {
     setTodayPage(1);
     setHistoryPage(1);
     setSummaryPage(1);
-  }, [activeTab, summarySubTab, summaryFilterPill, filterType, filterDept, filterName, startDate, endDate, searchTerm]);
+  }, [activeTab, summarySubTab, summaryFilterPill, filterType, filterDept, filterName, startDate, endDate, searchTerm, valueSortKey]);
 
   const columnConfig = activeTab === "today" ? todayColumns : historyColumns;
 
@@ -337,13 +352,14 @@ export default function Dashboard() {
 
   // MAIN FILTERED DATA FOR TODAY TAB
   const filteredData = useMemo(() => {
-    return inventoryData.filter(item => {
+    const rows = inventoryData.filter(item => {
       return rowMatchesSearch(item, searchTerm) &&
              (!filterType || item.type === filterType) &&
              (!filterDept || item.department === filterDept) &&
              (!filterName || item.name === filterName);
     });
-  }, [inventoryData, searchTerm, filterType, filterDept, filterName, rowMatchesSearch]);
+    return sortByValue(rows, valueSortKey);
+  }, [inventoryData, searchTerm, filterType, filterDept, filterName, rowMatchesSearch, valueSortKey]);
 
   const displayedTodayData = useMemo(() => {
     const start = (todayPage - 1) * PAGE_SIZE;
@@ -352,13 +368,14 @@ export default function Dashboard() {
 
   // MAIN FILTERED DATA FOR HISTORY TAB
   const filteredHistoryData = useMemo(() => {
-    return historyData.filter(item => {
+    const rows = historyData.filter(item => {
       return rowMatchesSearch(item, searchTerm) &&
              (!filterType || item.type === filterType) &&
              (!filterDept || item.department === filterDept) &&
              (!filterName || item.name === filterName);
     });
-  }, [historyData, searchTerm, filterType, filterDept, filterName, rowMatchesSearch]);
+    return sortByValue(rows, valueSortKey);
+  }, [historyData, searchTerm, filterType, filterDept, filterName, rowMatchesSearch, valueSortKey]);
 
   const displayedHistoryData = useMemo(() => {
     const start = (historyPage - 1) * PAGE_SIZE;
@@ -1103,8 +1120,23 @@ export default function Dashboard() {
                   <thead className="sticky top-0 z-20 bg-violet-50">
                     <tr className="bg-violet-50">
                       {columnConfig.map(col => visibleColumns[col.key] && (
-                        <th key={col.key} className={`px-6 py-4 text-[10px] font-bold text-violet-600 uppercase tracking-[0.2em] bg-violet-50 border-b border-violet-100 ${col.key === 'date' ? 'min-w-[110px]' : ''}`}>
-                          {col.label}
+                        <th
+                          key={col.key}
+                          aria-sort={valueSortKey === col.key ? 'descending' : undefined}
+                          className={`px-6 py-4 text-[10px] font-bold text-violet-600 uppercase tracking-[0.2em] bg-violet-50 border-b border-violet-100 ${col.key === 'date' ? 'min-w-[110px]' : ''}`}
+                        >
+                          {VALUE_SORT_COLUMNS.includes(col.key) ? (
+                            <button
+                              type="button"
+                              onClick={() => setValueSortKey(prev => (prev === col.key ? "" : col.key))}
+                              title={valueSortKey === col.key ? "Click to restore the original order" : "Click to show items with a value first"}
+                              className={`relative uppercase tracking-[0.2em] font-bold transition-colors hover:text-violet-900 ${valueSortKey === col.key ? 'text-violet-900 underline underline-offset-4' : ''}`}
+                            >
+                              {col.label}
+                              {/* Absolutely positioned so the icon never widens the column */}
+                              <ChevronDown className={`absolute left-full top-1/2 -translate-y-1/2 h-3 w-3 ${valueSortKey === col.key ? '' : 'opacity-40'}`} />
+                            </button>
+                          ) : col.label}
                         </th>
                       ))}
                     </tr>

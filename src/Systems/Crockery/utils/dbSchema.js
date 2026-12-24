@@ -13,7 +13,9 @@
 export const TABLES = {
   ITEM_MASTER: 'item_master',
   DROPDOWN_OPTIONS: 'dropdown_options',
-  LOGIN: 'login',
+  // No LOGIN table: Crockery auth is the global login (master_users) via
+  // <ProtectedRoute system="ims"> in App.jsx — the old standalone `login`
+  // table is obsolete.
   STOCK_TRANSACTIONS: 'stock_transactions',
   ISSUES: 'issues',
   RETURNS: 'returns',
@@ -38,14 +40,6 @@ export const COLUMNS = {
     ID: 'id',
     CATEGORY: 'category',
     VALUE: 'value',
-    CREATED_AT: 'created_at'
-  },
-  LOGIN: {
-    ID: 'id',
-    NAME: 'name',
-    USERNAME: 'username',
-    PASSWORD: 'password',
-    ROLE: 'role',
     CREATED_AT: 'created_at'
   },
   STOCK_TRANSACTIONS: {
@@ -154,7 +148,6 @@ export const AUTO_SERIAL_COLUMNS = [
 ];
 
 export const ENUMS = {
-  ROLE: { ADMIN: 'admin', USER: 'user' },
   STOCK_SOURCE: { ADD_STOCK: 'add_stock', RE_PURCHASE: 're_purchase' },
   FOR_TYPE: { H3: 'H3', RENT: 'Rent' }
 };
