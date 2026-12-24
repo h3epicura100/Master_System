@@ -31,3 +31,6 @@ dist-ssr
 # Supabase CLI temp files
 supabase/.temp/
 .temp/
+
+/.agents
+/.claude
