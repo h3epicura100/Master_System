@@ -1005,7 +1005,7 @@ const Inventory = () => {
   }, [activeTab, filteredIssuedHistory, filteredReturnHistory]);
 
   const validationState = useMemo(() => {
-    if (!issueForm.itemsName || !issueForm.eventDate) return { remaining: 0, isOver: false, committed: 0, availableForThisGroup: 0 };
+    if (!issueForm.itemsName || !issueForm.eventDate) return { remaining: 0, isOver: false, committed: 0, availableForThisGroup: 0, balanceAfter: 0 };
 
     const selectedItem = normalizeForMatch(issueForm.itemsName);
     const selectedDate = issueForm.eventDate;
@@ -1061,7 +1061,9 @@ const Inventory = () => {
       remaining: Math.max(0, masterStock - totalCommittedRightNow),
       isOver,
       committed: totalCommittedRightNow,
-      availableForThisGroup: Math.max(0, masterStock - committedByOthers)
+      availableForThisGroup: Math.max(0, masterStock - committedByOthers),
+      // Negative when over-issued. Rounded to avoid float noise on kg/ltr items.
+      balanceAfter: Math.round((masterStock - totalPotential) * 1000) / 1000
     };
   }, [issueHistory, issueForm.itemsName, issueForm.eventDate, issueForm.partyName, issueForm.foodName, issueForm.eventTime, issueForm.issueData, issueForm.openingBalance, isEditing, editingIssueId]);
 
@@ -1321,11 +1323,7 @@ const Inventory = () => {
     if (e) e.preventDefault();
     setIsSubmitting(true);
     try {
-      if (validationState.isOver) {
-        showToast(`Error: Exceeds available stock for this date (Limit: ${validationState.availableForThisGroup})`, 'error');
-        setIsSubmitting(false);
-        return;
-      }
+      // Over-issue (validationState.isOver) is allowed on purpose: the form only warns.
       if (!issueForm.itemId) {
         showToast('Select an item first.', 'error');
         setIsSubmitting(false);
@@ -3027,14 +3025,12 @@ const Inventory = () => {
                           min="0"
                           step="any"
                           placeholder="0"
-                          className={`w-full h-11 px-4 rounded-lg border-2 outline-none text-sm font-bold transition-all ${validationState.isOver ? 'border-red-500 bg-red-50 text-red-700' : 'border-violet-100 focus:border-violet-500 text-violet-700 bg-violet-50/20'}`}
+                          className={`w-full h-11 px-4 rounded-lg border-2 outline-none text-sm font-bold transition-all ${validationState.isOver ? 'border-amber-500 bg-amber-50 text-amber-700' : 'border-violet-100 focus:border-violet-500 text-violet-700 bg-violet-50/20'}`}
                         />
                         {validationState.isOver && (
-                          <div className="absolute z-10 w-full">
-                            <p className="text-[10px] text-red-600 font-black mt-2 animate-pulse px-1 flex items-center gap-2 uppercase tracking-widest bg-red-50 py-1.5 rounded-md border border-red-100 shadow-xl w-fit whitespace-nowrap">
-                              <Zap className="h-3 w-3 fill-red-600" /> Over Capacity: Only {validationState.availableForThisGroup} units left
-                            </p>
-                          </div>
+                          <p role="alert" className="text-[10px] text-amber-700 font-black mt-1 flex items-start gap-1.5 uppercase tracking-wide bg-amber-50 px-2 py-1.5 rounded-md border border-amber-200">
+                            <Zap className="h-3 w-3 shrink-0 fill-amber-500" /> Warning: Over stock. Balance after issue: {validationState.balanceAfter}
+                          </p>
                         )}
                       </div>
                       <div className="space-y-1">
@@ -3210,7 +3206,6 @@ const Inventory = () => {
                     type="submit"
                     disabled={
                       isSubmitting ||
-                      (isIssueModalOpen && validationState.isOver) ||
                       (isReturnModalOpen && (
                         !returnForm.itemsName ||
                         (isConsumableType(returnForm.inventoryType) && Number(returnForm.remainingQty || 0) > Number(returnForm.issueQty || 0))
